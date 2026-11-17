@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6efe4">
+<title>Razas de Perros</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header id="top">
+  <div class="marca">
+    <span class="logo">🐾</span>
+    <div><span class="k">API · Razas de Perros</span><b>Catálogo canino</b></div>
+  </div>
+  <button class="ico" id="b-stats" aria-label="Estadísticas"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></button>
+  <button class="ico" id="b-menu" aria-label="Opciones"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" class="f"/><circle cx="12" cy="12" r="1.5" class="f"/><circle cx="12" cy="19" r="1.5" class="f"/></svg></button>
+</header>
+
+<section id="filtros">
+  <label class="busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+    <input id="buscar" type="search" placeholder="Buscar raza u origen" autocomplete="off"></label>
+  <div class="chips" id="f-tamano">
+    <button data-v="" class="on">Todas</button><button data-v="pequeño">Pequeñas</button><button data-v="mediano">Medianas</button><button data-v="grande">Grandes</button><button data-v="gigante">Gigantes</button>
+  </div>
+  <div class="fila-orden">
+    <label class="sel">Ordenar
+      <select id="ordenar">
+        <option value="nombre">Nombre</option><option value="pesoKg">Peso</option><option value="alturaCm">Altura</option><option value="esperanzaVida">Esperanza de vida</option><option value="energia">Energía</option><option value="id">Más recientes</option>
+      </select></label>
+    <button class="btn s" id="dir" data-v="asc"><span>↑ Asc</span></button>
+    <span class="sp"></span>
+    <button class="btn s" id="b-azar">🎲 Al azar</button>
+  </div>
+</section>
+
+<main id="lista" aria-live="polite"></main>
+
+<button id="fab" aria-label="Agregar raza"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Agregar</span></button>
+
+<div id="velo" hidden></div>
+
+<!-- Detalle -->
+<section class="hoja" id="m-det" hidden>
+  <div class="asa"></div>
+  <div class="foto grande" id="d-foto"></div>
+  <div class="hc">
+    <div class="d-top">
+      <div><span class="badge" id="d-tam"></span><h1 id="d-nombre"></h1><p class="sub" id="d-origen"></p></div>
+      <button class="ico s x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="grid" id="d-grid"></div>
+    <div class="card" id="d-temp-c"><span class="k">Temperamento</span><p id="d-temp"></p></div>
+    <div class="card dato" id="d-dato-c"><span class="k">Dato curioso</span><p id="d-dato"></p></div>
+    <div class="acc2" id="d-fotos" hidden><button class="btn" id="d-real">📷 Ver foto real</button><button class="btn" id="d-otra" hidden>🔄 Otra foto</button></div>
+    <div class="acc2">
+      <button class="btn" id="d-editar"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>Editar</button>
+      <button class="btn pel" id="d-borrar"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Eliminar</button>
+    </div>
+  </div>
+</section>
+
+<!-- Formulario crear/editar -->
+<section class="hoja" id="m-form" hidden>
+  <div class="asa"></div>
+  <div class="hc">
+    <div class="d-top"><h2 id="f-tit">Nueva raza</h2>
+      <button class="ico s x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <form id="form" novalidate>
+      <div class="previa"><div class="foto" id="f-dib"></div><div><b id="f-dib-t">Escribe el nombre de la raza</b><span id="f-dib-s">El dibujo se elige solo según el nombre</span></div></div>
+      <label class="campo"><span>Nombre *</span><input name="nombre" maxlength="50" required autocomplete="off" placeholder="Ej: Doberman, Golden, Husky…"></label>
+      <label class="campo"><span>País de origen *</span><input name="origen" maxlength="50" required autocomplete="off"></label>
+      <div class="campo"><span>Tamaño *</span>
+        <div class="chips" id="f-tam"><button type="button" data-v="pequeño">Pequeño</button><button type="button" data-v="mediano" class="on">Mediano</button><button type="button" data-v="grande">Grande</button><button type="button" data-v="gigante">Gigante</button></div>
+      </div>
+      <div class="dos">
+        <label class="campo"><span>Peso promedio (kg) *</span><input name="pesoKg" type="number" inputmode="decimal" step="any" min="0.5" max="120" required></label>
+        <label class="campo"><span>Altura (cm) *</span><input name="alturaCm" type="number" inputmode="decimal" step="any" min="10" max="120" required></label>
+      </div>
+      <div class="dos">
+        <label class="campo"><span>Esperanza de vida (años) *</span><input name="esperanzaVida" type="number" inputmode="decimal" step="any" min="1" max="30" required></label>
+        <div class="campo"><span>Energía *</span><div class="patitas" id="f-energia"></div></div>
+      </div>
+      <label class="campo sw"><span>Hipoalergénico</span><input name="hipoalergenico" type="checkbox"><i></i></label>
+      <label class="campo"><span>Temperamento</span><input name="temperamento" maxlength="120" placeholder="Ej: leal, juguetón, tranquilo"></label>
+      <label class="campo"><span>Dato curioso</span><textarea name="datoCurioso" rows="3" maxlength="300"></textarea></label>
+      <label class="campo"><span>Dibujo</span><select name="dibujo" id="f-dibujo"><option value="">Automático (según el nombre)</option></select></label>
+      <label class="campo"><span>Foto real (URL de imagen, opcional)</span><input name="imagenUrl" type="url" inputmode="url" placeholder="https://…" autocomplete="off"></label>
+      <div class="err" id="f-err" hidden></div>
+      <button class="btn pri gr" id="f-ok" type="submit">Guardar raza</button>
+    </form>
+  </div>
+</section>
+
+<!-- Estadísticas -->
+<section class="hoja" id="m-stats" hidden>
+  <div class="asa"></div>
+  <div class="hc">
+    <div class="d-top"><h2>Resumen</h2><button class="ico s x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="stats-b"></div>
+  </div>
+</section>
+
+<!-- Menú -->
+<section class="hoja" id="m-menu" hidden>
+  <div class="asa"></div>
+  <div class="hc">
+    <div class="d-top"><h2>Opciones</h2><button class="ico s x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="card salud" id="salud"><span class="pt"></span><div><b id="salud-t">Comprobando servidor…</b><span id="salud-s"></span></div></div>
+    <button class="op" id="o-recargar"><b>Actualizar datos</b><span>Vuelve a consultar la lista</span></button>
+    <button class="op" id="o-reiniciar"><b>Restaurar datos originales</b><span>Deshace lo creado, editado o eliminado</span></button>
+    <button class="op" id="o-url"><b>Dirección de la API</b><span id="o-url-s"></span></button>
+    <p class="pie">App Razas de Perros v1.0.0</p>
+  </div>
+</section>
+
+<!-- Confirmación -->
+<section class="modal" id="m-conf" hidden>
+  <h2 id="cf-t"></h2><p id="cf-m"></p>
+  <input id="cf-v" type="url" inputmode="url" autocomplete="off" hidden>
+  <div class="acc2"><button class="btn" id="cf-no">Cancelar</button><button class="btn pri" id="cf-si">Aceptar</button></div>
+</section>
+
+<div id="toast" hidden></div>
+
+<div id="splash">
+  <div class="huella">🐶</div>
+  <span class="k">API · Razas de Perros</span>
+  <h1>Catálogo canino</h1>
+  <p id="sp-msg">Conectando con la API…</p>
+  <button class="btn pri" id="sp-re" hidden>Reintentar</button>
+  <button class="btn s" id="sp-url" hidden>Cambiar dirección de la API</button>
+</div>
+
+<script src="dibujos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

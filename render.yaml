@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: api-razas-perros
+    runtime: node
+    rootDir: api
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/salud
