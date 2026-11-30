@@ -192,3 +192,7 @@ svg .f{fill:currentColor;stroke:none}
 .sel-raza em{position:absolute;top:6px;left:6px;font-style:normal;font-size:10.5px;font-weight:700;background:var(--rojo);color:#fff;padding:2px 7px;border-radius:99px}
 .sel-raza.usada .foto{opacity:.4}
 .sel-raza.on{border-color:var(--acento);transform:translateY(-3px);box-shadow:0 8px 18px rgba(217,98,43,.25)}
+.sel-buscar{padding:0 14px 4px;border-top:1px solid var(--linea)}
+.sel-buscar .campo{margin-top:10px}
+#sel-res{padding:10px 0 12px}
+#sel-res:empty{display:none}

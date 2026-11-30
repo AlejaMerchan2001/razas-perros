@@ -24,7 +24,7 @@ function baseInicial() {
 }
 let API = baseInicial();
 
-const estado = { total: 0, maximo: 30, catalogo: [], razas: [], buscar: '', tamano: '', ordenar: 'nombre', dir: 'asc', actual: null, editando: null };
+const estado = { total: 0, maximo: 60, externa: null, catalogo: [], razas: [], buscar: '', tamano: '', ordenar: 'nombre', dir: 'asc', actual: null, editando: null };
 const HUELLA = '<svg class="ph" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="32" rx="10" ry="8"/><ellipse cx="11" cy="22" rx="4" ry="5"/><ellipse cx="19" cy="13" rx="4" ry="5.5"/><ellipse cx="29" cy="13" rx="4" ry="5.5"/><ellipse cx="37" cy="22" rx="4" ry="5"/></svg>';
 const nivel = n => '<span class="niv">' + [1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('') + '</span>';
 
@@ -60,9 +60,9 @@ async function cargar() {
   if (estado.tamano) q.set('tamano', estado.tamano);
   estado.razas = await api('/api/razas?' + q);
   pintarLista();
-  api('/api/salud').then(s => { estado.total = s.total; estado.maximo = s.maximo || 30; pintarCupo(); }).catch(() => {});
+  api('/api/salud').then(s => { estado.total = s.total; estado.maximo = s.maximo || 60; pintarCupo(); }).catch(() => {});
 }
-// Cuántas de las 30 razas permitidas hay en el catálogo
+// Cuántas razas hay de las 60 permitidas
 function pintarCupo() {
   $('#cupo').textContent = `API · ${estado.total} de ${estado.maximo} razas`;
 }
@@ -87,7 +87,7 @@ function pintarLista() {
 // <img> que aparece suave al cargar y se quita si falla (queda la huella)
 const imgFoto = (url, alt) => url ? `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy" onload="this.classList.add('ok')" onerror="this.remove()">` : '';
 
-// ---------------- Catálogo de 30 razas (datos de TheDogAPI vía nuestra API) ----------------
+// ---------------- Catálogo de 60 razas (datos de TheDogAPI vía nuestra API) ----------------
 const norm = t => ' ' + String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
 const razaCat = clave => estado.catalogo.find(c => c.clave === clave);
 async function cargarCatalogo() {
@@ -103,16 +103,21 @@ function detectarRaza(nombre) {
   }));
   return mejor;
 }
-const claveDe = r => (r && r.razaBase) || detectarRaza(r && r.nombre);
+// Raza del catálogo de un registro (las razas nuevas fuera del catálogo traen theDogApiId o su propia foto)
+const claveDe = r => (r && r.razaBase) || (r && (r.theDogApiId || r.imagenUrl) ? null : detectarRaza(r && r.nombre));
 
-// Más fotos de una raza: GET /api/catalogo/:clave/fotos (nuestra API consulta TheDogAPI /v1/images/search)
+// Más fotos de una raza (nuestra API consulta TheDogAPI /v1/images/search):
+//   del catálogo -> GET /api/catalogo/:clave/fotos · de TheDogAPI -> GET /api/dogapi/:id/fotos
 const fotosCache = new Map();
-function masFotos(clave) {
-  if (!fotosCache.has(clave)) {
-    const p = api(`/api/catalogo/${clave}/fotos`).then(d => d.fotos).catch(e => { fotosCache.delete(clave); throw e; });
-    fotosCache.set(clave, p);
+function masFotos(r) {
+  const k = claveDe(r);
+  const ruta = k ? `/api/catalogo/${k}/fotos` : r.theDogApiId ? `/api/dogapi/${r.theDogApiId}/fotos` : null;
+  if (!ruta) return Promise.resolve([]);
+  if (!fotosCache.has(ruta)) {
+    const p = api(ruta).then(d => d.fotos).catch(e => { fotosCache.delete(ruta); throw e; });
+    fotosCache.set(ruta, p);
   }
-  return fotosCache.get(clave);
+  return fotosCache.get(ruta);
 }
 
 // ---------------- Detalle ----------------
@@ -131,17 +136,16 @@ function abrirDetalle(r) {
   $('#d-temp-c').hidden = !r.temperamento;
   $('#d-dato').textContent = r.datoCurioso || '';
   $('#d-dato-c').hidden = !r.datoCurioso;
-  $('#d-otra').hidden = !claveDe(r);
+  $('#d-otra').hidden = !(claveDe(r) || r.theDogApiId);
   estado.fotoN = 0;
   $('#d-foto').innerHTML = HUELLA + imgFoto(r.foto, r.nombre);
   abrir('#m-det');
 }
 async function otraFoto() {
-  const r = estado.actual, k = claveDe(r), b = $('#d-otra');
-  if (!k) return;
+  const r = estado.actual, b = $('#d-otra');
   b.disabled = true;
   try {
-    const fotos = await masFotos(k);
+    const fotos = await masFotos(r);
     if (!fotos.length) return toast('No hay más fotos de esta raza', true);
     estado.fotoN = (estado.fotoN + 1) % fotos.length;
     const f = $('#d-foto');
@@ -161,8 +165,9 @@ function elegirTam(v) {
   tamForm = v;
   document.querySelectorAll('#f-tam button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
 }
-// Selector de raza: tira con las 30 razas del catálogo (foto de TheDogAPI). Al elegir una,
+// Selector de raza: tira con las 60 razas del catálogo (foto de TheDogAPI). Al elegir una,
 // se sugiere el nombre y se llenan peso, altura y años de vida con los datos de TheDogAPI.
+// Si la raza no está en el catálogo, se busca en TheDogAPI (GET /api/dogapi/buscar).
 let nombreAuto = '';
 const propiaClave = () => estado.editando && claveDe(estado.editando);
 const usadaPor = c => (c.usadaPor && c.clave !== propiaClave()) ? c.usadaPor.nombre : null;
@@ -176,34 +181,78 @@ function pintarSelector() {
   pintarElegida();
 }
 function pintarElegida() {
-  const c = razaCat(form.elements.razaBase.value);
-  $('#sel-nombre').textContent = c ? c.nombre : 'Elige la raza';
+  const c = razaCat(form.elements.razaBase.value), x = estado.externa;
+  $('#sel-nombre').textContent = c ? c.nombre : x ? `Raza nueva · ${x.nombre}` : 'Elige la raza (opcional)';
   $('#sel-estado').textContent = c && usadaPor(c) ? `Ya está en el catálogo como "${usadaPor(c)}"`
-    : c && c.datos ? `TheDogAPI: ${c.datos.nombreIngles} · grupo ${c.datos.grupo || '—'}` : 'Desliza y toca una foto';
+    : c && c.datos ? `TheDogAPI: ${c.datos.nombreIngles} · grupo ${c.datos.grupo || '—'}`
+    : x ? 'Foto y datos de TheDogAPI' : 'Toca una foto, o busca abajo si tu raza no está';
   $('#selector').classList.toggle('usada', !!(c && usadaPor(c)));
 }
-function elegirRaza(clave, { centrar = true, autollenar = true, ponerNombre = true } = {}) {
+function autollenar(datos) {          // peso, altura y años de vida con los datos de TheDogAPI
+  if (datos) ['pesoKg', 'alturaCm', 'esperanzaVida'].forEach(k => {
+    const campo = form.elements[k];
+    if ((!campo.value || campo.dataset.auto === '1') && datos[k]) { campo.value = datos[k]; campo.dataset.auto = '1'; }
+  });
+}
+function elegirRaza(clave, { centrar = true, autollenar: llenar = true, ponerNombre = true } = {}) {
   const c = razaCat(clave);
   if (!c) return;
   form.elements.razaBase.value = clave;
+  form.elements.theDogApiId.value = ''; form.elements.imagenUrl.value = ''; estado.externa = null;
   document.querySelectorAll('.sel-raza').forEach(b => b.classList.toggle('on', b.dataset.k === clave));
   const b = document.querySelector(`.sel-raza[data-k="${clave}"]`);
   if (b && centrar) b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  if (autollenar) {
+  if (llenar) {
     const nombre = form.elements.nombre;
     if (ponerNombre && (!nombre.value.trim() || nombre.value === nombreAuto)) { nombre.value = c.nombre; nombreAuto = c.nombre; }   // nombre sugerido
-    if (c.datos) ['pesoKg', 'alturaCm', 'esperanzaVida'].forEach(k => {          // datos de TheDogAPI
-      const campo = form.elements[k];
-      if ((!campo.value || campo.dataset.auto === '1') && c.datos[k]) { campo.value = c.datos[k]; campo.dataset.auto = '1'; }
-    });
+    autollenar(c.datos);
   }
   pintarElegida();
 }
-$('#sel-tira').addEventListener('click', e => { const b = e.target.closest('.sel-raza'); if (b) elegirRaza(b.dataset.k); });
-form.elements.nombre.addEventListener('input', () => {   // escribir el nombre mueve el selector hasta esa raza
+function quitarSeleccion() {
+  form.elements.razaBase.value = ''; form.elements.theDogApiId.value = ''; form.elements.imagenUrl.value = ''; estado.externa = null;
+  document.querySelectorAll('.sel-raza').forEach(b => b.classList.remove('on'));
+  pintarElegida();
+}
+// Raza que no está en el catálogo: se elige entre los resultados de TheDogAPI
+function elegirExterna(x) {
+  quitarSeleccion();
+  form.elements.theDogApiId.value = x.id; form.elements.imagenUrl.value = x.foto || ''; estado.externa = x;
+  document.querySelectorAll(`#sel-res .sel-raza[data-id="${x.id}"]`).forEach(b => b.classList.add('on'));
+  autollenar(x.datos);
+  pintarElegida();
+}
+let tBusca, resultados = [];
+function buscarExterna(q) {
+  clearTimeout(tBusca);
+  q = String(q || '').trim();
+  if (q.length < 3) { $('#sel-res').innerHTML = ''; return; }
+  tBusca = setTimeout(async () => {
+    $('#sel-res').innerHTML = '<p class="sub" style="padding:4px 2px">Buscando en TheDogAPI…</p>';
+    try { resultados = await api('/api/dogapi/buscar?q=' + encodeURIComponent(q)); } catch { resultados = []; }
+    const sel = form.elements.theDogApiId.value;
+    $('#sel-res').innerHTML = resultados.length ? resultados.map(x => `<button type="button" class="sel-raza${String(x.id) === sel ? ' on' : ''}" data-id="${x.id}">
+        <span class="foto">${HUELLA}${imgFoto(x.foto, x.nombre)}</span><b>${esc(x.nombre)}</b></button>`).join('')
+      : '<p class="sub" style="padding:4px 2px">Sin resultados. Prueba con el nombre en inglés (ej: Greyhound). También puedes crearla sin foto.</p>';
+  }, 400);
+}
+$('#sel-tira').addEventListener('click', e => {
+  const b = e.target.closest('.sel-raza'); if (!b) return;
+  if (b.classList.contains('on')) quitarSeleccion(); else elegirRaza(b.dataset.k);   // tocar otra vez la quita
+});
+$('#sel-res').addEventListener('click', e => {
+  const b = e.target.closest('.sel-raza'); if (!b) return;
+  const x = resultados.find(r => String(r.id) === b.dataset.id);
+  if (b.classList.contains('on')) quitarSeleccion(); else if (x) elegirExterna(x);
+});
+$('#sel-q').addEventListener('input', e => buscarExterna(e.target.value));
+form.elements.nombre.addEventListener('input', () => {   // escribir el nombre mueve el selector o busca en TheDogAPI
   nombreAuto = '';
-  const k = detectarRaza(form.elements.nombre.value);
-  if (k) elegirRaza(k, { ponerNombre: false });
+  const nombre = form.elements.nombre.value;
+  const k = detectarRaza(nombre);
+  if (k) return elegirRaza(k, { ponerNombre: false });
+  if (form.elements.razaBase.value && !estado.editando) quitarSeleccion();
+  if (!estado.externa) { $('#sel-q').value = nombre; buscarExterna(nombre); }
 });
 ['pesoKg', 'alturaCm', 'esperanzaVida'].forEach(k => form.elements[k].addEventListener('input', e => { e.target.dataset.auto = ''; }));
 
@@ -223,6 +272,10 @@ function abrirForm(r = null) {
     form.elements.hipoalergenico.checked = !!r.hipoalergenico;
   }
   form.elements.razaBase.value = r ? (claveDe(r) || '') : '';   // reset() no limpia los campos ocultos
+  form.elements.theDogApiId.value = (r && r.theDogApiId) || '';
+  form.elements.imagenUrl.value = (r && r.imagenUrl) || '';
+  estado.externa = r && !form.elements.razaBase.value && (r.theDogApiId || r.imagenUrl) ? { id: r.theDogApiId, nombre: 'foto de TheDogAPI', foto: r.foto } : null;
+  $('#sel-q').value = ''; $('#sel-res').innerHTML = '';
   ['pesoKg', 'alturaCm', 'esperanzaVida'].forEach(k => { form.elements[k].dataset.auto = ''; });
   nombreAuto = '';
   pintarSelector();
@@ -259,11 +312,13 @@ form.addEventListener('submit', async ev => {
     temperamento: form.elements.temperamento.value.trim(),
     datoCurioso: form.elements.datoCurioso.value.trim(),
   };
-  const k = form.elements.razaBase.value || detectarRaza(body.nombre);
-  if (!k) return mostrarError('Elige la raza en las fotos de arriba (una de las 30 del catálogo).');
+  // Raza del catálogo (opcional). Si es una raza nueva, va su id de TheDogAPI y su foto.
+  const k = form.elements.razaBase.value || (estado.externa ? '' : detectarRaza(body.nombre)) || '';
   const c = razaCat(k);
   if (c && usadaPor(c)) return mostrarError(`${c.nombre} ya está en el catálogo como "${usadaPor(c)}".`);
   body.razaBase = k;
+  body.theDogApiId = k ? null : (Number(form.elements.theDogApiId.value) || null);
+  body.imagenUrl = k ? '' : form.elements.imagenUrl.value;
   const btn = $('#f-ok');
   btn.disabled = true;
   try {
@@ -308,7 +363,7 @@ async function abrirStats() {
     const max = Math.max(1, ...Object.values(s.porTamano));
     b.innerHTML = `
       <div class="grid">
-        <div class="dato-n"><span class="k">Total de razas</span><b>${s.total} de ${s.maximo || 30}</b></div>
+        <div class="dato-n"><span class="k">Total de razas</span><b>${s.total} de ${s.maximo || 60}</b></div>
         <div class="dato-n"><span class="k">Hipoalergénicas</span><b>${s.hipoalergenicas}</b></div>
         <div class="dato-n"><span class="k">Peso promedio</span><b>${s.promedioPesoKg} kg</b></div>
         <div class="dato-n"><span class="k">Vida promedio</span><b>${s.promedioVida} años</b></div>

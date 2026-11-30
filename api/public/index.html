@@ -71,8 +71,12 @@
       <div class="selector" id="selector">
         <div class="sel-cab"><span class="k">Raza · fotos de TheDogAPI</span><b id="sel-nombre"></b><span id="sel-estado"></span></div>
         <div class="sel-tira" id="sel-tira"></div>
+        <div class="sel-buscar">
+          <label class="campo"><span>¿Tu raza no está? Búscala en TheDogAPI</span><input id="sel-q" type="search" placeholder="Ej: galgo, greyhound, beagle…" autocomplete="off"></label>
+          <div class="sel-tira" id="sel-res"></div>
+        </div>
       </div>
-      <input type="hidden" name="razaBase">
+      <input type="hidden" name="razaBase"><input type="hidden" name="theDogApiId"><input type="hidden" name="imagenUrl">
       <label class="campo"><span>Nombre *</span><input name="nombre" maxlength="50" required autocomplete="off" placeholder="Ej: Doberman, Golden, Husky…"></label>
       <label class="campo"><span>País de origen *</span><input name="origen" maxlength="50" required autocomplete="off"></label>
       <div class="campo"><span>Tamaño *</span>
