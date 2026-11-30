@@ -239,8 +239,15 @@ function validar(body, parcial = false) {
   }
   if (body.theDogApiId === '' || body.theDogApiId === null) out.theDogApiId = null;
   else if (body.theDogApiId !== undefined) num('theDogApiId', 1, 100000, true);
-  txt('imagenUrl', 400, false);
-  if (out.imagenUrl && !/^https?:\/\//i.test(out.imagenUrl)) errores.push('"imagenUrl" debe empezar por http:// o https://');
+  // imagenUrl: link de una imagen (http/https) o una foto subida desde el celular (data:image/..., máx. ~300 KB)
+  if (body.imagenUrl !== undefined && body.imagenUrl !== null) {
+    const im = String(body.imagenUrl).trim();
+    if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(im)) {
+      if (im.length > 400000) errores.push('La foto es muy pesada (máximo ~300 KB)'); else out.imagenUrl = im;
+    } else if (!im || /^https?:\/\/\S+$/i.test(im)) {
+      if (im.length > 500) errores.push('"imagenUrl" admite máximo 500 caracteres'); else out.imagenUrl = im;
+    } else errores.push('"imagenUrl" debe ser un link http(s) a una imagen o una foto subida');
+  }
 
   if (out.nombre) {
     const dup = razas.find(r => r.nombre.toLowerCase() === out.nombre.toLowerCase() && r.id !== body.__id);
@@ -262,7 +269,7 @@ function enviar(res, status, data) {
 function leerBody(req) {
   return new Promise((ok, mal) => {
     let s = '';
-    req.on('data', c => { s += c; if (s.length > 1e5) { mal(new Error('Cuerpo demasiado grande')); req.destroy(); } });
+    req.on('data', c => { s += c; if (s.length > 6e5) { mal(new Error('Cuerpo demasiado grande')); req.destroy(); } });
     req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch { mal(new Error('JSON inválido')); } });
   });
 }
