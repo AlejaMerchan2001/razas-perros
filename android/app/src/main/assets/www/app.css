@@ -46,7 +46,7 @@ svg .f{fill:currentColor;stroke:none}
 
 /* Lista */
 #lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:6px 14px calc(100px + var(--pie))}
-.tarjeta{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);overflow:hidden;text-align:left;box-shadow:0 2px 6px rgba(60,35,15,.05);animation:entra .3s ease both}
+.tarjeta{padding:0;display:block;width:100%;background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);overflow:hidden;text-align:left;box-shadow:0 2px 6px rgba(60,35,15,.05);animation:entra .3s ease both}
 @keyframes entra{from{opacity:0;transform:translateY(8px)}}
 .tarjeta .info{padding:10px 12px 12px}
 .tarjeta b{display:block;font-size:15px;line-height:1.2}
@@ -137,3 +137,69 @@ svg .f{fill:currentColor;stroke:none}
 .esq{background:linear-gradient(90deg,#efe5d6 25%,#f8f1e6 50%,#efe5d6 75%);background-size:200% 100%;animation:brillo 1.2s infinite;border-radius:var(--r);height:210px}
 @keyframes brillo{to{background-position:-200% 0}}
 @media (min-width:700px){#lista{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
+
+/* Fotos reales y marcador mientras cargan */
+.foto{background:#eadfce}
+.ph{width:38%;height:auto;fill:#cdbda6;stroke:none}
+.foto img.ok~.ph{display:none}
+.marca .logo .ph{width:24px;fill:#fff}
+.huella .ph{width:72px;fill:var(--acento)}
+.niv{display:inline-flex;gap:3px;vertical-align:middle}
+.niv i{width:14px;height:5px;border-radius:3px;background:var(--linea)}
+.niv i.on{background:var(--acento)}
+.patitas{gap:6px}
+.patitas button{font-size:14px;font-weight:700;filter:none;opacity:1;width:34px;height:34px;padding:0;border-radius:10px;background:var(--papel);border:1px solid var(--linea);color:var(--suave)}
+.patitas button.on{background:var(--acento);border-color:var(--acento);color:#fff}
+
+/* Efecto 3D: las tarjetas entran girando y se inclinan hacia el dedo o el cursor; la foto se mueve con profundidad */
+#lista{perspective:900px}
+.tarjeta{transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;animation:entra3d .55s cubic-bezier(.2,.8,.2,1) both;will-change:transform}
+@keyframes entra3d{from{opacity:0;transform:rotateX(-28deg) translateY(26px) scale(.94)}}
+.tarjeta.tilt{transition:transform .08s linear,box-shadow .2s;box-shadow:0 18px 34px rgba(60,35,15,.22);z-index:2}
+.foto img{transform:scale(1.14) translate(var(--px,0),var(--py,0));transition:opacity .35s,transform .35s cubic-bezier(.2,.8,.2,1)}
+.tilt .foto img,.foto.tilt img{transition:opacity .35s,transform .08s linear}
+.foto::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(circle at var(--bx,50%) var(--by,50%),rgba(255,255,255,.38),transparent 55%)}
+.tilt .foto::after,.foto.tilt::after{opacity:1}
+#d-foto{perspective:800px;touch-action:pan-y}
+@media (prefers-reduced-motion:reduce){.tarjeta{animation:none}}
+
+/* Modelos 3D */
+.foto.m3d{background:radial-gradient(120% 90% at 50% 30%,#fffaf2,#eadcc8)}
+.foto.m3d img{object-fit:contain;transform:translate(var(--px,0),var(--py,0)) scale(1.02)}
+#d-foto{background:radial-gradient(120% 90% at 50% 35%,#fffaf2,#e6d6bf);aspect-ratio:4/3}
+#d-foto.con3d>.ph{display:none}
+.visor3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+.visor3d:active{cursor:grabbing}
+#d-foto img{z-index:2}
+.pista{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:1;font-size:12px;font-weight:600;color:var(--suave);
+  background:rgba(255,250,242,.85);padding:4px 10px;border-radius:99px;white-space:nowrap;pointer-events:none}
+#d-foto:not(.con3d) .pista{display:none}
+
+/* Selector de raza con fotos */
+.selector{border-radius:18px;background:var(--papel);border:1px solid var(--linea);overflow:hidden}
+.selector.usada .sel-cab span:last-child{color:var(--rojo);font-weight:600}
+.sel-cab{padding:12px 14px 4px}
+.sel-cab b{display:block;font-size:18px}
+.sel-cab span:last-child{font-size:13px;color:var(--suave)}
+.sel-tira{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 14px 14px;scrollbar-width:none}
+.sel-tira::-webkit-scrollbar{display:none}
+.sel-raza{flex:0 0 118px;scroll-snap-align:center;text-align:center;border-radius:14px;padding:0 0 8px;background:#fff;border:2px solid transparent;
+  box-shadow:0 2px 6px rgba(60,35,15,.08);position:relative;transition:transform .2s,border-color .2s}
+.sel-raza .foto{aspect-ratio:1;border-radius:12px 12px 0 0;display:grid}
+.sel-raza .foto img{transform:none}
+.sel-raza b{display:block;font-size:12.5px;line-height:1.2;margin:6px 6px 0}
+.sel-raza em{position:absolute;top:6px;left:6px;font-style:normal;font-size:10.5px;font-weight:700;background:var(--rojo);color:#fff;padding:2px 7px;border-radius:99px}
+.sel-raza.usada .foto{opacity:.4}
+.sel-raza.on{border-color:var(--acento);transform:translateY(-3px);box-shadow:0 8px 18px rgba(217,98,43,.25)}
+.sel-buscar{padding:0 14px 4px;border-top:1px solid var(--linea)}
+.sel-buscar .campo{margin-top:10px}
+#sel-res{padding:10px 0 12px}
+#sel-res:empty{display:none}
+.f-foto{display:flex;gap:12px;align-items:center}
+.f-foto .prev{flex:none;width:84px;height:84px;border-radius:14px;overflow:hidden;background:var(--crema,#efe6d8);border:1px solid var(--linea);display:grid;place-items:center;position:relative}
+.f-foto .prev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.f-foto .prev svg{width:34px;height:34px;opacity:.35}
+.f-foto-acc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.f-foto-acc small{flex-basis:100%;font-size:12px}
+#f-link{margin-top:8px}
