@@ -11,9 +11,7 @@
     "hipoalergenico": false,
     "temperamento": "Amigable, activo, paciente",
     "datoCurioso": "Tiene membranas entre los dedos que lo hacen un excelente nadador.",
-    "dogCeo": "labrador",
-    "imagenUrl": "",
-    "dibujo": "labrador"
+    "razaBase": "labrador"
   },
   {
     "id": 2,
@@ -27,9 +25,7 @@
     "hipoalergenico": false,
     "temperamento": "Leal, valiente, inteligente",
     "datoCurioso": "Es una de las razas más usadas por la policía y en rescates.",
-    "dogCeo": "germanshepherd",
-    "imagenUrl": "",
-    "dibujo": "pastor_aleman"
+    "razaBase": "pastor_aleman"
   },
   {
     "id": 3,
@@ -43,9 +39,7 @@
     "hipoalergenico": false,
     "temperamento": "Cariñoso, confiable, juguetón",
     "datoCurioso": "Fue criado para recoger aves sin dañarlas: tiene una 'boca blanda'.",
-    "dogCeo": "retriever/golden",
-    "imagenUrl": "",
-    "dibujo": "golden"
+    "razaBase": "golden"
   },
   {
     "id": 4,
@@ -59,9 +53,7 @@
     "hipoalergenico": false,
     "temperamento": "Alegre, sociable, tranquilo",
     "datoCurioso": "La mayoría no sabe nadar por su cuerpo pesado y su cara chata.",
-    "dogCeo": "bulldog/french",
-    "imagenUrl": "",
-    "dibujo": "bulldog_frances"
+    "razaBase": "bulldog_frances"
   },
   {
     "id": 5,
@@ -75,9 +67,7 @@
     "hipoalergenico": false,
     "temperamento": "Curioso, alegre, terco",
     "datoCurioso": "Su olfato tiene unos 220 millones de receptores; se usa en aeropuertos.",
-    "dogCeo": "beagle",
-    "imagenUrl": "",
-    "dibujo": "beagle"
+    "razaBase": "beagle"
   },
   {
     "id": 6,
@@ -91,9 +81,7 @@
     "hipoalergenico": true,
     "temperamento": "Inteligente, elegante, activo",
     "datoCurioso": "Es considerada la segunda raza más inteligente del mundo.",
-    "dogCeo": "poodle/standard",
-    "imagenUrl": "",
-    "dibujo": "caniche"
+    "razaBase": "caniche"
   },
   {
     "id": 7,
@@ -107,9 +95,7 @@
     "hipoalergenico": false,
     "temperamento": "Valiente, alerta, apegado",
     "datoCurioso": "Es la raza más pequeña del mundo y lleva el nombre de un estado mexicano.",
-    "dogCeo": "chihuahua",
-    "imagenUrl": "",
-    "dibujo": "chihuahua"
+    "razaBase": "chihuahua"
   },
   {
     "id": 8,
@@ -123,9 +109,7 @@
     "hipoalergenico": false,
     "temperamento": "Independiente, amistoso, enérgico",
     "datoCurioso": "En 1925 un grupo de huskies llevó medicina a Nome, Alaska, en una carrera contra la difteria.",
-    "dogCeo": "husky",
-    "imagenUrl": "",
-    "dibujo": "husky"
+    "razaBase": "husky"
   },
   {
     "id": 9,
@@ -139,9 +123,7 @@
     "hipoalergenico": false,
     "temperamento": "Encantador, travieso, cariñoso",
     "datoCurioso": "Fue el perro favorito de los emperadores chinos hace más de 2.000 años.",
-    "dogCeo": "pug",
-    "imagenUrl": "",
-    "dibujo": "pug"
+    "razaBase": "pug"
   },
   {
     "id": 10,
@@ -155,9 +137,7 @@
     "hipoalergenico": false,
     "temperamento": "Gentil, amigable, protector",
     "datoCurioso": "Un gran danés llamado Zeus midió 1,12 m hasta la cruz: récord Guinness.",
-    "dogCeo": "dane/great",
-    "imagenUrl": "",
-    "dibujo": "gran_danes"
+    "razaBase": "gran_danes"
   },
   {
     "id": 11,
@@ -171,9 +151,7 @@
     "hipoalergenico": false,
     "temperamento": "Muy inteligente, trabajador, enérgico",
     "datoCurioso": "Se considera la raza más inteligente; algunos aprenden más de 1.000 palabras.",
-    "dogCeo": "collie/border",
-    "imagenUrl": "",
-    "dibujo": "border_collie"
+    "razaBase": "border_collie"
   },
   {
     "id": 12,
@@ -187,9 +165,7 @@
     "hipoalergenico": true,
     "temperamento": "Afectuoso, juguetón, sociable",
     "datoCurioso": "Su nombre significa 'pequeño león' en chino.",
-    "dogCeo": "shihtzu",
-    "imagenUrl": "",
-    "dibujo": "shih_tzu"
+    "razaBase": "shih_tzu"
   },
   {
     "id": 13,
@@ -203,9 +179,7 @@
     "hipoalergenico": false,
     "temperamento": "Alerta, leal, protector",
     "datoCurioso": "Lo creó un recaudador de impuestos alemán, Louis Dobermann, para que lo protegiera.",
-    "dogCeo": "doberman",
-    "imagenUrl": "",
-    "dibujo": "doberman"
+    "razaBase": "doberman"
   },
   {
     "id": 14,
@@ -219,8 +193,6 @@
     "hipoalergenico": false,
     "temperamento": "Enérgico, juguetón, sensible",
     "datoCurioso": "Los cachorros nacen completamente blancos; las manchas aparecen después.",
-    "dogCeo": "dalmatian",
-    "imagenUrl": "",
-    "dibujo": "dalmata"
+    "razaBase": "dalmata"
   }
 ]
