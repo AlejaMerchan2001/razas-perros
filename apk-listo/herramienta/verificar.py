@@ -47,21 +47,27 @@ check(all((a[0], a[2], a[1]) < (b[0], b[2], b[1]) for a, b in zip(keys, keys[1:]
 Fi = []
 for i in range(nf):
     c, t, n = struct.unpack('<HHI', d[fo + 8 * i:fo + 8 * i + 8]); Fi.append((Ty[c], S[n], Ty[t]))
-cls, acc, sup, itf, src, ann, cdo, sv = struct.unpack('<8I', d[co:co + 32])
-print(f'  clase {Ty[cls]} extends {Ty[sup]}')
-p = cdo
-sf, p = uleb(p); inf, p = uleb(p); dm, p = uleb(p); vm, p = uleb(p)
-for _ in range(inf):
-    x, p = uleb(p); a, p = uleb(p); print('  campo', Fi[x], hex(a))
-idx = 0; metodos = []
-for k in range(dm + vm):
-    if k == dm: idx = 0
-    x, p = uleb(p); idx += x; a, p = uleb(p); c, p = uleb(p); metodos.append((Me[idx], a, c))
+ncls = struct.unpack('<I', d[0x60:0x64])[0]
+metodos = []
+for ci in range(ncls):
+    cls, acc, sup, itf, src, ann, cdo, sv = struct.unpack('<8I', d[co + 32 * ci:co + 32 * ci + 32])
+    print(f'  clase {Ty[cls]} extends {Ty[sup]}')
+    p = cdo
+    sf, p = uleb(p); inf, p = uleb(p); dm, p = uleb(p); vm, p = uleb(p)
+    fidx = 0
+    for _ in range(inf):
+        x, p = uleb(p); fidx += x; a, p = uleb(p); print('  campo', Fi[fidx], hex(a)); check(Fi[fidx][0] == Ty[cls], '    campo de esta clase')
+    idx = 0
+    for k in range(dm + vm):
+        if k == dm: idx = 0
+        x, p = uleb(p); idx += x; a, p = uleb(p); c, p = uleb(p); metodos.append((Me[idx], a, c))
+        check(Me[idx][0] == Ty[cls], f'    método {Me[idx][1]} pertenece a esta clase')
 # opcodes: (nombre, unidades, formato)
 OPS = {0x0e: ('return-void', 1, '10x'), 0x12: ('const/4', 1, '11n'), 0x14: ('const', 3, '31i'), 0x1a: ('const-string', 2, '21c'),
        0x22: ('new-instance', 2, '21c'), 0x0c: ('move-result-object', 1, '11x'), 0x0a: ('move-result', 1, '11x'),
        0x38: ('if-eqz', 2, '21t'), 0x54: ('iget-object', 2, '22c'), 0x5b: ('iput-object', 2, '22c'),
-       0x6e: ('invoke-virtual', 3, '35c'), 0x6f: ('invoke-super', 3, '35c'), 0x70: ('invoke-direct', 3, '35c')}
+       0x6e: ('invoke-virtual', 3, '35c'), 0x6f: ('invoke-super', 3, '35c'), 0x70: ('invoke-direct', 3, '35c'),
+       0x71: ('invoke-static', 3, '35c'), 0x72: ('invoke-interface', 3, '35c'), 0x0f: ('return', 1, '11x')}
 for (m, a, c) in metodos:
     regs, ins, outs, tries, dbg, n = struct.unpack('<HHHHII', d[c:c + 16])
     check(c % 4 == 0, f'code_item alineado: {m[1]}{m[2][2]}')
@@ -88,7 +94,8 @@ for (m, a, c) in metodos:
         else:
             print(f'      {nombre} {b1 & 0xf if fmt == "11n" else b1}')
         pc += u
-    check(code[-2] == 0x0e, '      termina en return-void')
+    check(code[-2] in (0x0e, 0x0f), '      termina en return')
+    check((code[-2] == 0x0f) == (m[2][1] != 'V'), '      tipo de return correcto')
 # map list
 cnt = struct.unpack('<I', d[map_off:map_off + 4])[0]
 items = [struct.unpack('<HHII', d[map_off + 4 + 12 * i:map_off + 16 + 12 * i]) for i in range(cnt)]

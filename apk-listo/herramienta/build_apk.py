@@ -19,27 +19,38 @@ def uleb(n):
         else: out.append(b); return bytes(out)
 
 def build_dex():
+    CHR = CLS[:-1] + '$Chrome;'
     T = dict(Activity='Landroid/app/Activity;', Context='Landroid/content/Context;', Bundle='Landroid/os/Bundle;',
              View='Landroid/view/View;', Window='Landroid/view/Window;', WebSettings='Landroid/webkit/WebSettings;',
-             WebView='Landroid/webkit/WebView;', Main=CLS, String='Ljava/lang/String;', V='V', Z='Z', I='I')
-    # protos: (shorty, ret, params)
+             WebView='Landroid/webkit/WebView;', Main=CLS, String='Ljava/lang/String;', V='V', Z='Z', I='I',
+             WCC='Landroid/webkit/WebChromeClient;', FCP='Landroid/webkit/WebChromeClient$FileChooserParams;',
+             VC='Landroid/webkit/ValueCallback;', Intent='Landroid/content/Intent;', UriA='[Landroid/net/Uri;',
+             Object='Ljava/lang/Object;', Chrome=CHR)
     P = dict(V=('V', 'V', []), VBundle=('VL', 'V', ['Bundle']), VContext=('VL', 'V', ['Context']),
              VView=('VL', 'V', ['View']), VString=('VL', 'V', ['String']), VZ=('VZ', 'V', ['Z']),
              VI=('VI', 'V', ['I']), Z=('Z', 'Z', []), ZI=('ZI', 'Z', ['I']),
-             WS=('L', 'WebSettings', []), Win=('L', 'Window', []))
-    M = dict(  # name: (class, method name, proto)
+             WS=('L', 'WebSettings', []), Win=('L', 'Window', []),
+             VMain=('VL', 'V', ['Main']), ZShow=('ZLLL', 'Z', ['WebView', 'VC', 'FCP']), Intent0=('L', 'Intent', []),
+             VIntentI=('VLI', 'V', ['Intent', 'I']), UriIIntent=('LIL', 'UriA', ['I', 'Intent']),
+             VObject=('VL', 'V', ['Object']), VIIIntent=('VIIL', 'V', ['I', 'I', 'Intent']), VWCC=('VL', 'V', ['WCC']))
+    M = dict(
         act_init=('Activity', '<init>', 'V'), act_back=('Activity', 'onBackPressed', 'V'),
         act_create=('Activity', 'onCreate', 'VBundle'), act_setcv=('Activity', 'setContentView', 'VView'),
         act_reqwf=('Activity', 'requestWindowFeature', 'ZI'), act_getwin=('Activity', 'getWindow', 'Win'),
+        act_safr=('Activity', 'startActivityForResult', 'VIntentI'),
         win_sbc=('Window', 'setStatusBarColor', 'VI'),
         ws_dom=('WebSettings', 'setDomStorageEnabled', 'VZ'), ws_js=('WebSettings', 'setJavaScriptEnabled', 'VZ'),
         wv_init=('WebView', '<init>', 'VContext'), wv_canback=('WebView', 'canGoBack', 'Z'),
         wv_settings=('WebView', 'getSettings', 'WS'), wv_goback=('WebView', 'goBack', 'V'),
-        wv_load=('WebView', 'loadUrl', 'VString'),
-        main_init=('Main', '<init>', 'V'), main_back=('Main', 'onBackPressed', 'V'), main_create=('Main', 'onCreate', 'VBundle'))
-    F = dict(web=('Main', 'web', 'WebView'))
+        wv_load=('WebView', 'loadUrl', 'VString'), wv_setwcc=('WebView', 'setWebChromeClient', 'VWCC'),
+        wcc_init=('WCC', '<init>', 'V'), fcp_intent=('FCP', 'createIntent', 'Intent0'),
+        fcp_parse=('FCP', 'parseResult', 'UriIIntent'), vc_recv=('VC', 'onReceiveValue', 'VObject'),
+        main_init=('Main', '<init>', 'V'), main_back=('Main', 'onBackPressed', 'V'), main_create=('Main', 'onCreate', 'VBundle'),
+        main_result=('Main', 'onActivityResult', 'VIIIntent'),
+        chr_init=('Chrome', '<init>', 'VMain'), chr_show=('Chrome', 'onShowFileChooser', 'ZShow'))
+    F = dict(web=('Main', 'web', 'WebView'), cb=('Main', 'cb', 'VC'), a=('Chrome', 'a', 'Main'))
 
-    strings = set(T.values()) | {p[0] for p in P.values()} | {m[1] for m in M.values()} | {'web', URL}
+    strings = set(T.values()) | {p[0] for p in P.values()} | {m[1] for m in M.values()} | {f[1] for f in F.values()} | {URL}
     strings = sorted(strings, key=lambda s: s.encode('utf-16-be'))
     sidx = {s: i for i, s in enumerate(strings)}
     types = sorted(set(T.values()), key=lambda s: sidx[s])
@@ -49,63 +60,84 @@ def build_dex():
     pidx = {k: i for i, k in enumerate(protos)}
     methods = sorted(M.keys(), key=lambda k: (t(M[k][0]), sidx[M[k][1]], pidx[M[k][2]]))
     midx = {k: i for i, k in enumerate(methods)}
-    fidx = {'web': 0}
+    fields = sorted(F.keys(), key=lambda k: (t(F[k][0]), sidx[F[k][1]], t(F[k][2])))
+    fidx = {k: i for i, k in enumerate(fields)}
     m = lambda k: struct.pack('<H', midx[k])
+    f = lambda k: struct.pack('<H', fidx[k])
 
     # ----- bytecode -----
-    # constructor: v0 = this
     c_init = (1, 1, 1, b'\x70\x10' + m('act_init') + b'\x00\x00' + b'\x0e\x00')
-    # onCreate: v0 v1 v2, p0=v3 p1=v4
     color = 0xFF2B1D14
-    code = b''.join([
-        b'\x6f\x20' + m('act_create') + b'\x43\x00',            # invoke-super {p0,p1} onCreate
+    code = b''.join([   # onCreate: v0 v1 v2, p0=v3 p1=v4
+        b'\x6f\x20' + m('act_create') + b'\x43\x00',            # super.onCreate
         b'\x12\x12',                                            # const/4 v2, 1
-        b'\x6e\x20' + m('act_reqwf') + b'\x23\x00',             # invoke-virtual {p0,v2} requestWindowFeature(1)
-        b'\x6e\x10' + m('act_getwin') + b'\x03\x00',            # invoke-virtual {p0} getWindow
-        b'\x0c\x01',                                            # move-result-object v1
-        b'\x14\x00' + struct.pack('<I', color),                 # const v0, color
-        b'\x6e\x20' + m('win_sbc') + b'\x01\x00',               # invoke-virtual {v1,v0} setStatusBarColor
-        b'\x22\x00' + struct.pack('<H', t('WebView')),          # new-instance v0, WebView
-        b'\x70\x20' + m('wv_init') + b'\x30\x00',               # invoke-direct {v0,p0} WebView(Context)
-        b'\x5b\x30' + struct.pack('<H', fidx['web']),           # iput-object v0, p0, web
-        b'\x6e\x10' + m('wv_settings') + b'\x00\x00',           # invoke-virtual {v0} getSettings
-        b'\x0c\x01',                                            # move-result-object v1
-        b'\x6e\x20' + m('ws_js') + b'\x21\x00',                 # setJavaScriptEnabled(true)
-        b'\x6e\x20' + m('ws_dom') + b'\x21\x00',                # setDomStorageEnabled(true)
-        b'\x6e\x20' + m('act_setcv') + b'\x03\x00',             # invoke-virtual {p0,v0} setContentView
-        b'\x1a\x01' + struct.pack('<H', sidx[URL]),             # const-string v1, URL
-        b'\x6e\x20' + m('wv_load') + b'\x10\x00',               # invoke-virtual {v0,v1} loadUrl
-        b'\x0e\x00',                                            # return-void
+        b'\x6e\x20' + m('act_reqwf') + b'\x23\x00',             # requestWindowFeature(1)
+        b'\x6e\x10' + m('act_getwin') + b'\x03\x00', b'\x0c\x01',
+        b'\x14\x00' + struct.pack('<I', color),
+        b'\x6e\x20' + m('win_sbc') + b'\x01\x00',               # setStatusBarColor
+        b'\x22\x00' + struct.pack('<H', t('WebView')),          # v0 = new WebView(this)
+        b'\x70\x20' + m('wv_init') + b'\x30\x00',
+        b'\x5b\x30' + f('web'),                                 # this.web = v0
+        b'\x22\x01' + struct.pack('<H', t('Chrome')),           # v1 = new Chrome(this)
+        b'\x70\x20' + m('chr_init') + b'\x31\x00',
+        b'\x6e\x20' + m('wv_setwcc') + b'\x10\x00',             # v0.setWebChromeClient(v1)
+        b'\x6e\x10' + m('wv_settings') + b'\x00\x00', b'\x0c\x01',
+        b'\x6e\x20' + m('ws_js') + b'\x21\x00',
+        b'\x6e\x20' + m('ws_dom') + b'\x21\x00',
+        b'\x6e\x20' + m('act_setcv') + b'\x03\x00',
+        b'\x1a\x01' + struct.pack('<H', sidx[URL]),
+        b'\x6e\x20' + m('wv_load') + b'\x10\x00',
+        b'\x0e\x00',
     ])
     c_create = (5, 2, 2, code)
-    # onBackPressed: v0 v1, p0=v2
-    code = b''.join([
-        b'\x54\x20' + struct.pack('<H', fidx['web']),           # 0: iget-object v0, p0, web
-        b'\x6e\x10' + m('wv_canback') + b'\x00\x00',            # 2: canGoBack
-        b'\x0a\x01',                                            # 5: move-result v1
-        b'\x38\x01\x06\x00',                                    # 6: if-eqz v1, +6 -> 12
-        b'\x6e\x10' + m('wv_goback') + b'\x00\x00',             # 8: goBack
-        b'\x0e\x00',                                            # 11: return-void
-        b'\x6f\x10' + m('act_back') + b'\x02\x00',              # 12: invoke-super {p0} onBackPressed
-        b'\x0e\x00',                                            # 15
+    code = b''.join([   # onBackPressed: v0 v1, p0=v2
+        b'\x54\x20' + f('web'), b'\x6e\x10' + m('wv_canback') + b'\x00\x00', b'\x0a\x01',
+        b'\x38\x01\x06\x00', b'\x6e\x10' + m('wv_goback') + b'\x00\x00', b'\x0e\x00',
+        b'\x6f\x10' + m('act_back') + b'\x02\x00', b'\x0e\x00',
     ])
     c_back = (3, 1, 1, code)
+    code = b''.join([   # onActivityResult(req, res, data): v0 v1, p0=v2 p1=v3 p2=v4 p3=v5
+        b'\x54\x20' + f('cb'),                                  # 0: v0 = this.cb
+        b'\x38\x00\x0c\x00',                                    # 2: if-eqz v0 -> 14
+        b'\x71\x20' + m('fcp_parse') + b'\x54\x00',             # 4: parseResult(res, data)
+        b'\x0c\x01',                                            # 7: move-result-object v1
+        b'\x72\x20' + m('vc_recv') + b'\x10\x00',               # 8: v0.onReceiveValue(v1)
+        b'\x12\x01',                                            # 11: const/4 v1, 0
+        b'\x5b\x21' + f('cb'),                                  # 12: this.cb = null
+        b'\x0e\x00',                                            # 14
+    ])
+    c_result = (6, 4, 2, code)
+    c_chr_init = (2, 2, 1, b'\x70\x10' + m('wcc_init') + b'\x00\x00' + b'\x5b\x01' + f('a') + b'\x0e\x00')
+    code = b''.join([   # onShowFileChooser(wv, cb, params): v0 v1, p0=v2 p1=v3 p2=v4 p3=v5
+        b'\x54\x20' + f('a'),                                   # v0 = this.a (activity)
+        b'\x54\x01' + f('cb'),                                  # v1 = v0.cb (previous callback)
+        b'\x38\x01\x06\x00',                                    # if-eqz v1 -> skip cancel (+6)
+        b'\x12\x03',                                            # const/4 v3, 0
+        b'\x72\x20' + m('vc_recv') + b'\x31\x00',               # v1.onReceiveValue(null)
+        b'\x5b\x04' + f('cb'),                                  # v0.cb = p2
+        b'\x6e\x10' + m('fcp_intent') + b'\x05\x00',            # p3.createIntent()
+        b'\x0c\x01',
+        b'\x12\x13',                                            # const/4 v3, 1
+        b'\x6e\x30' + m('act_safr') + b'\x10\x03',              # v0.startActivityForResult(v1, 1)
+        b'\x12\x10', b'\x0f\x00',                               # return true
+    ])
+    c_show = (6, 4, 3, code)
 
     # ----- layout -----
     HDR = 0x70
-    n_s, n_t, n_p, n_f, n_m = len(strings), len(types), len(protos), 1, len(methods)
+    n_s, n_t, n_p, n_f, n_m = len(strings), len(types), len(protos), len(fields), len(methods)
     off_s = HDR; off_t = off_s + 4 * n_s; off_p = off_t + 4 * n_t; off_f = off_p + 12 * n_p
-    off_m = off_f + 8 * n_f; off_c = off_m + 8 * n_m; data_off = off_c + 32
+    off_m = off_f + 8 * n_f; off_c = off_m + 8 * n_m; data_off = off_c + 32 * 2
     data = bytearray()
     def align(a):
         while (data_off + len(data)) % a: data.append(0)
-    # code items
+    codes = dict(init=c_init, create=c_create, back=c_back, result=c_result, chr_init=c_chr_init, show=c_show)
     code_offs = {}
-    for name, (regs, ins, outs, insns) in (('init', c_init), ('create', c_create), ('back', c_back)):
+    for name, (regs, ins, outs, insns) in codes.items():
+        assert len(insns) % 2 == 0
         align(4); code_offs[name] = data_off + len(data)
         data += struct.pack('<HHHHII', regs, ins, outs, 0, 0, len(insns) // 2) + insns
     code_start = code_offs['init']
-    # type lists
     align(4); tl_start = data_off + len(data); tl_offs = {}
     for k in protos:
         params = tuple(P[k][2])
@@ -113,27 +145,30 @@ def build_dex():
         align(4); tl_offs[params] = data_off + len(data)
         data += struct.pack('<I', len(params)) + b''.join(struct.pack('<H', t(x)) for x in params)
     n_tl = len(tl_offs)
-    # string data
     sd_start = data_off + len(data); s_offs = []
     for s in strings:
         s_offs.append(data_off + len(data))
         data += uleb(len(s)) + s.encode('utf-8') + b'\x00'
-    # class data
-    cd_off = data_off + len(data)
-    vm = sorted(['main_back', 'main_create'], key=lambda k: midx[k])
-    cd = uleb(0) + uleb(1) + uleb(1) + uleb(2)
-    cd += uleb(fidx['web']) + uleb(0x2)                                          # private web
-    cd += uleb(midx['main_init']) + uleb(0x10001) + uleb(code_offs['init'])
-    prev = 0
-    for k in vm:
-        acc = 0x4 if k == 'main_create' else 0x1
-        cd += uleb(midx[k] - prev) + uleb(acc) + uleb(code_offs['create' if k == 'main_create' else 'back']); prev = midx[k]
-    data += cd
-    # map list
+
+    def class_data(inst_fields, direct, virtual):
+        out = uleb(0) + uleb(len(inst_fields)) + uleb(len(direct)) + uleb(len(virtual))
+        prev = 0
+        for k, acc in sorted(inst_fields, key=lambda x: fidx[x[0]]):
+            out += uleb(fidx[k] - prev) + uleb(acc); prev = fidx[k]
+        for lst in (direct, virtual):
+            prev = 0
+            for k, acc, c in sorted(lst, key=lambda x: midx[x[0]]):
+                out += uleb(midx[k] - prev) + uleb(acc) + uleb(code_offs[c]); prev = midx[k]
+        return out
+    cd_main = data_off + len(data)
+    data += class_data([('web', 0x2), ('cb', 0x1)], [('main_init', 0x10001, 'init')],
+                       [('main_back', 0x1, 'back'), ('main_create', 0x4, 'create'), ('main_result', 0x4, 'result')])
+    cd_chr = data_off + len(data)
+    data += class_data([('a', 0x12)], [('chr_init', 0x10001, 'chr_init')], [('chr_show', 0x1, 'show')])
     align(4); map_off = data_off + len(data)
     items = [(0x0000, 1, 0), (0x0001, n_s, off_s), (0x0002, n_t, off_t), (0x0003, n_p, off_p), (0x0004, n_f, off_f),
-             (0x0005, n_m, off_m), (0x0006, 1, off_c), (0x2001, 3, code_start), (0x1001, n_tl, tl_start),
-             (0x2002, n_s, sd_start), (0x2000, 1, cd_off), (0x1000, 1, map_off)]
+             (0x0005, n_m, off_m), (0x0006, 2, off_c), (0x2001, len(codes), code_start), (0x1001, n_tl, tl_start),
+             (0x2002, n_s, sd_start), (0x2000, 2, cd_main), (0x1000, 1, map_off)]
     data += struct.pack('<I', len(items)) + b''.join(struct.pack('<HHII', ty, 0, n, o) for ty, n, o in items)
     align(4)
 
@@ -143,15 +178,17 @@ def build_dex():
     for k in protos:
         sh, ret, params = P[k]
         body += struct.pack('<III', sidx[sh], t(ret), tl_offs[tuple(params)] if params else 0)
-    c, n, ty = F['web']; body += struct.pack('<HHI', t(c), t(ty), sidx[n])
+    for k in fields:
+        c, n, ty = F[k]; body += struct.pack('<HHI', t(c), t(ty), sidx[n])
     for k in methods:
         c, n, pr = M[k]; body += struct.pack('<HHI', t(c), pidx[pr], sidx[n])
-    body += struct.pack('<IIIIIIII', tidx[CLS], 0x1, t('Activity'), 0, 0xffffffff, 0, cd_off, 0)
+    body += struct.pack('<IIIIIIII', tidx[CLS], 0x1, t('Activity'), 0, 0xffffffff, 0, cd_main, 0)
+    body += struct.pack('<IIIIIIII', tidx[CHR], 0x0, t('WCC'), 0, 0xffffffff, 0, cd_chr, 0)
     assert HDR + len(body) == data_off
     file_size = data_off + len(data)
     hdr = bytearray(b'dex\n035\x00' + b'\x00' * 24)
     hdr += struct.pack('<IIIIII', file_size, HDR, 0x12345678, 0, 0, map_off)
-    hdr += struct.pack('<IIIIIIIIIIIIII', n_s, off_s, n_t, off_t, n_p, off_p, n_f, off_f, n_m, off_m, 1, off_c,
+    hdr += struct.pack('<IIIIIIIIIIIIII', n_s, off_s, n_t, off_t, n_p, off_p, n_f, off_f, n_m, off_m, 2, off_c,
                        len(data), data_off)
     dex = bytearray(hdr + body + data)
     dex[12:32] = hashlib.sha1(dex[32:]).digest()
