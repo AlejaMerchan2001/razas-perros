@@ -185,9 +185,55 @@ function pintarElegida() {
   $('#sel-nombre').textContent = c ? c.nombre : x ? `Raza nueva · ${x.nombre}` : 'Elige la raza (opcional)';
   $('#sel-estado').textContent = c && usadaPor(c) ? `Ya está en el catálogo como "${usadaPor(c)}"`
     : c && c.datos ? `TheDogAPI: ${c.datos.nombreIngles} · grupo ${c.datos.grupo || '—'}`
-    : x ? 'Foto y datos de TheDogAPI' : 'Toca una foto, o busca abajo si tu raza no está';
+    : x ? 'Foto y datos de TheDogAPI' : 'Toca una foto, o busca abajo · si no está, súbela tú';
   $('#selector').classList.toggle('usada', !!(c && usadaPor(c)));
+  pintarFoto();
 }
+// ---- Foto propia: subida desde el celular (se comprime) o link de una imagen ----
+function pintarFoto() {
+  const c = razaCat(form.elements.razaBase.value), x = estado.externa, propia = estado.fotoPropia;
+  const src = propia || (x && x.foto) || (c && c.foto) || (estado.editando && !estado.editando.imagenUrl && estado.editando.foto) || '';
+  $('#f-prev').innerHTML = HUELLA + (src ? imgFoto(src, 'Foto de la raza') : '');
+  $('#f-quitar').hidden = !propia;
+  $('#f-foto-txt').textContent = propia ? 'Se guardará tu foto' : src ? 'Foto de TheDogAPI · puedes subir otra'
+    : 'Si tu raza no aparece, sube una foto desde tu celular';
+}
+function comprimirFoto(archivo) {          // la reduce a máx. 640 px en JPEG para que viaje liviana a la API
+  return new Promise((ok, mal) => {
+    const url = URL.createObjectURL(archivo), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let lado = 640, calidad = 0.8, dato = '';
+      do {
+        const k = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        dato = cv.toDataURL('image/jpeg', calidad);
+        lado -= 120; calidad -= 0.1;
+      } while (dato.length > 380000 && lado > 200);
+      ok(dato);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No se pudo leer esa imagen')); };
+    img.src = url;
+  });
+}
+$('#f-arch').addEventListener('change', async e => {
+  const a = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!a) return;
+  try { estado.fotoPropia = await comprimirFoto(a); $('#f-link').value = ''; pintarFoto(); }
+  catch (err) { mostrarError(err.message); }
+});
+$('#f-link').addEventListener('input', e => {
+  const v = e.target.value.trim();
+  if (/^https?:\/\/\S+$/i.test(v)) estado.fotoPropia = v;
+  else if (!v && estado.fotoPropia && !estado.fotoPropia.startsWith('data:')) estado.fotoPropia = undefined;
+  pintarFoto();
+});
+$('#f-quitar').addEventListener('click', () => {
+  if (form.elements.imagenUrl.value === estado.fotoPropia) form.elements.imagenUrl.value = '';
+  estado.fotoPropia = ''; $('#f-link').value = ''; pintarFoto();
+});
 function autollenar(datos) {          // peso, altura y años de vida con los datos de TheDogAPI
   if (datos) ['pesoKg', 'alturaCm', 'esperanzaVida'].forEach(k => {
     const campo = form.elements[k];
@@ -233,7 +279,7 @@ function buscarExterna(q) {
     const sel = form.elements.theDogApiId.value;
     $('#sel-res').innerHTML = resultados.length ? resultados.map(x => `<button type="button" class="sel-raza${String(x.id) === sel ? ' on' : ''}" data-id="${x.id}">
         <span class="foto">${HUELLA}${imgFoto(x.foto, x.nombre)}</span><b>${esc(x.nombre)}</b></button>`).join('')
-      : '<p class="sub" style="padding:4px 2px">Sin resultados. Prueba con el nombre en inglés (ej: Greyhound). También puedes crearla sin foto.</p>';
+      : '<p class="sub" style="padding:4px 2px">No está en TheDogAPI. Prueba con el nombre en inglés (ej: Greyhound), o llena los datos a mano y sube tu foto abajo.</p>';
   }, 400);
 }
 $('#sel-tira').addEventListener('click', e => {
@@ -274,7 +320,9 @@ function abrirForm(r = null) {
   form.elements.razaBase.value = r ? (claveDe(r) || '') : '';   // reset() no limpia los campos ocultos
   form.elements.theDogApiId.value = (r && r.theDogApiId) || '';
   form.elements.imagenUrl.value = (r && r.imagenUrl) || '';
-  estado.externa = r && !form.elements.razaBase.value && (r.theDogApiId || r.imagenUrl) ? { id: r.theDogApiId, nombre: 'foto de TheDogAPI', foto: r.foto } : null;
+  estado.externa = r && !form.elements.razaBase.value && r.theDogApiId ? { id: r.theDogApiId, nombre: 'foto de TheDogAPI', foto: r.foto } : null;
+  estado.fotoPropia = r && r.imagenUrl && !r.theDogApiId ? r.imagenUrl : undefined;   // foto subida o link propio
+  $('#f-link').value = estado.fotoPropia && !estado.fotoPropia.startsWith('data:') ? estado.fotoPropia : '';
   $('#sel-q').value = ''; $('#sel-res').innerHTML = '';
   ['pesoKg', 'alturaCm', 'esperanzaVida'].forEach(k => { form.elements[k].dataset.auto = ''; });
   nombreAuto = '';
@@ -318,7 +366,7 @@ form.addEventListener('submit', async ev => {
   if (c && usadaPor(c)) return mostrarError(`${c.nombre} ya está en el catálogo como "${usadaPor(c)}".`);
   body.razaBase = k;
   body.theDogApiId = k ? null : (Number(form.elements.theDogApiId.value) || null);
-  body.imagenUrl = k ? '' : form.elements.imagenUrl.value;
+  body.imagenUrl = estado.fotoPropia || (k ? '' : form.elements.imagenUrl.value);   // la foto propia tiene prioridad
   const btn = $('#f-ok');
   btn.disabled = true;
   try {

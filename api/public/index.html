@@ -78,6 +78,17 @@
       </div>
       <input type="hidden" name="razaBase"><input type="hidden" name="theDogApiId"><input type="hidden" name="imagenUrl">
       <label class="campo"><span>Nombre *</span><input name="nombre" maxlength="50" required autocomplete="off" placeholder="Ej: Doberman, Golden, Husky…"></label>
+      <div class="campo"><span>Foto</span>
+        <div class="f-foto">
+          <span class="prev" id="f-prev"></span>
+          <div class="f-foto-acc">
+            <label class="btn s pri">Subir foto<input id="f-arch" type="file" accept="image/*" hidden></label>
+            <button type="button" class="btn s" id="f-quitar" hidden>Quitar foto</button>
+            <small class="sub" id="f-foto-txt">Si tu raza no aparece, sube una foto desde tu celular</small>
+          </div>
+        </div>
+        <input id="f-link" type="url" inputmode="url" placeholder="…o pega el link de una imagen (https://…)" autocomplete="off">
+      </div>
       <label class="campo"><span>País de origen *</span><input name="origen" maxlength="50" required autocomplete="off"></label>
       <div class="campo"><span>Tamaño *</span>
         <div class="chips" id="f-tam"><button type="button" data-v="pequeño">Pequeño</button><button type="button" data-v="mediano" class="on">Mediano</button><button type="button" data-v="grande">Grande</button><button type="button" data-v="gigante">Gigante</button></div>
