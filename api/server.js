@@ -11,13 +11,15 @@
 //   GET    /api/razas/estadisticas       -> resumen
 //   GET    /api/razas/aleatoria          -> una raza al azar
 //   GET    /api/razas/:id                -> una raza
-//   POST   /api/razas                    -> crear (máximo 30 razas, una por cada raza del catálogo)
+//   POST   /api/razas                    -> crear (máximo 60 razas; las del catálogo no se repiten)
 //   PUT    /api/razas/:id                -> editar
 //   DELETE /api/razas/:id                -> eliminar
 //   POST   /api/razas/reiniciar          -> restaurar datos originales
 // Rutas que consultan TheDogAPI:
-//   GET    /api/catalogo                 -> las 30 razas permitidas, con foto y datos de TheDogAPI
+//   GET    /api/catalogo                 -> las 60 razas del catálogo, con foto y datos de TheDogAPI
 //   GET    /api/catalogo/:clave/fotos    -> más fotos de una raza (TheDogAPI /v1/images/search)
+//   GET    /api/dogapi/buscar?q=greyhound -> busca CUALQUIER raza en TheDogAPI (/v1/breeds/search)
+//   GET    /api/dogapi/:id/fotos         -> fotos de una raza de TheDogAPI por su id
 // Además sirve la app web desde /public (abre http://localhost:3000 en el navegador).
 
 const http = require('http');
@@ -36,7 +38,8 @@ const CAMPOS_ORDEN = ['id', 'nombre', 'pesoKg', 'alturaCm', 'esperanzaVida', 'en
 const DOG_API = process.env.DOG_API_URL || 'https://api.thedogapi.com';
 const DOG_API_KEY = process.env.DOG_API_KEY || '';
 
-// Las 30 razas permitidas. dogApi = id de la raza en TheDogAPI.
+// Catálogo de 60 razas con foto. dogApi = id de la raza en TheDogAPI.
+// Se pueden crear también razas que no están aquí: su foto se busca en TheDogAPI.
 // foto = foto elegida a mano cuando la de referencia de TheDogAPI no es buena.
 const CATALOGO = [
   { clave: 'labrador', nombre: 'Labrador Retriever', dogApi: 149, alias: ['labrador'] },
@@ -69,9 +72,40 @@ const CATALOGO = [
   { clave: 'maltes', nombre: 'Maltés', dogApi: 161, alias: ['maltes', 'maltese', 'bichon maltes'] },
   { clave: 'basset', nombre: 'Basset Hound', dogApi: 30, alias: ['basset', 'basset hound'] },
   { clave: 'criollo', nombre: 'Criollo', dogApi: 536, alias: ['criollo', 'mestizo', 'callejero', 'chandoso', 'zaguate'] },
+  // --- 30 razas más ---
+  { clave: 'galgo', nombre: 'Galgo (Greyhound)', dogApi: 127, alias: ['galgo', 'greyhound', 'lebrel'] },
+  { clave: 'akita', nombre: 'Akita', dogApi: 6, alias: ['akita', 'akita inu'] },
+  { clave: 'malamute', nombre: 'Malamute de Alaska', dogApi: 9, alias: ['malamute', 'alaskan malamute'] },
+  { clave: 'pastor_australiano', nombre: 'Pastor Australiano', dogApi: 23, alias: ['pastor australiano', 'australian shepherd', 'aussie'] },
+  { clave: 'boyero_berna', nombre: 'Boyero de Berna', dogApi: 41, alias: ['boyero de berna', 'bernes', 'bernese'] },
+  { clave: 'bichon', nombre: 'Bichón Frisé', dogApi: 42, alias: ['bichon frise', 'bichon'] },
+  { clave: 'boston', nombre: 'Boston Terrier', dogApi: 53, alias: ['boston terrier', 'boston'] },
+  { clave: 'cane_corso', nombre: 'Cane Corso', dogApi: 67, alias: ['cane corso', 'corso'] },
+  { clave: 'cavalier', nombre: 'Cavalier King Charles', dogApi: 71, alias: ['cavalier', 'king charles'] },
+  { clave: 'chow_chow', nombre: 'Chow Chow', dogApi: 81, alias: ['chow chow', 'chow'] },
+  { clave: 'dogo_argentino', nombre: 'Dogo Argentino', dogApi: 95, alias: ['dogo argentino', 'dogo'] },
+  { clave: 'mastin_ingles', nombre: 'Mastín Inglés', dogApi: 164, alias: ['mastin ingles', 'mastin', 'english mastiff', 'mastiff'] },
+  { clave: 'setter_irlandes', nombre: 'Setter Irlandés', dogApi: 134, alias: ['setter irlandes', 'irish setter', 'setter'] },
+  { clave: 'jack_russell', nombre: 'Jack Russell Terrier', dogApi: 139, alias: ['jack russell', 'jack russel'] },
+  { clave: 'terranova', nombre: 'Terranova', dogApi: 171, alias: ['terranova', 'newfoundland'] },
+  { clave: 'pekines', nombre: 'Pekinés', dogApi: 183, alias: ['pekines', 'pekingese'] },
+  { clave: 'shar_pei', nombre: 'Shar Pei', dogApi: 79, alias: ['shar pei', 'sharpei', 'shar-pei'] },
+  { clave: 'weimaraner', nombre: 'Weimaraner', dogApi: 253, alias: ['weimaraner', 'braco de weimar'] },
+  { clave: 'whippet', nombre: 'Whippet', dogApi: 257, alias: ['whippet', 'lebrel ingles'] },
+  { clave: 'westie', nombre: 'West Highland Terrier', dogApi: 256, alias: ['westie', 'west highland'] },
+  { clave: 'malinois', nombre: 'Pastor Belga Malinois', dogApi: 36, alias: ['pastor belga', 'malinois', 'belgian malinois'] },
+  { clave: 'rhodesian', nombre: 'Rhodesian Ridgeback', dogApi: 209, alias: ['rhodesian', 'ridgeback', 'crestado rodesiano'] },
+  { clave: 'vizsla', nombre: 'Braco Húngaro (Vizsla)', dogApi: 251, alias: ['vizsla', 'braco hungaro'] },
+  { clave: 'pinscher', nombre: 'Pinscher Miniatura', dogApi: 167, alias: ['pinscher', 'pinscher miniatura', 'miniature pinscher'] },
+  { clave: 'papillon', nombre: 'Papillón', dogApi: 181, alias: ['papillon'] },
+  { clave: 'american_bully', nombre: 'American Bully', dogApi: 11, alias: ['american bully', 'bully'] },
+  { clave: 'bull_terrier', nombre: 'Bull Terrier', dogApi: 61, alias: ['bull terrier', 'bullterrier'] },
+  { clave: 'bobtail', nombre: 'Bobtail (Pastor Inglés)', dogApi: 178, alias: ['bobtail', 'pastor ingles', 'old english sheepdog'] },
+  { clave: 'xolo', nombre: 'Xoloitzcuintle', dogApi: 262, alias: ['xoloitzcuintle', 'xoloitzcuintli', 'xolo', 'perro sin pelo mexicano'] },
+  { clave: 'lhasa_apso', nombre: 'Lhasa Apso', dogApi: 156, alias: ['lhasa apso', 'lhasa'] },
 ];
 const POR_CLAVE = new Map(CATALOGO.map(c => [c.clave, c]));
-const MAXIMO = CATALOGO.length; // 30
+const MAXIMO = CATALOGO.length; // 60
 
 // Llama a TheDogAPI con la clave en el encabezado x-api-key
 async function dogApi(ruta) {
@@ -119,7 +153,20 @@ const fotoDe = clave => {
   return c.foto || (infoRazas && infoRazas.get(c.dogApi) && infoRazas.get(c.dogApi).foto) || null;
 };
 // Cada raza se envía con su foto: la propia (imagenUrl) o la de TheDogAPI
-const conFoto = r => ({ ...r, foto: r.imagenUrl || fotoDe(r.razaBase) });
+const fotoPorId = id => (id && infoRazas && infoRazas.get(Number(id)) && infoRazas.get(Number(id)).foto) || null;
+const conFoto = r => ({ ...r, foto: r.imagenUrl || fotoDe(r.razaBase) || fotoPorId(r.theDogApiId) });
+
+// Nombres en español que TheDogAPI conoce en inglés (para buscar razas que no están en el catálogo)
+const SINONIMOS = {
+  galgo: 'greyhound', lebrel: 'greyhound', 'galgo italiano': 'italian greyhound', 'galgo afgano': 'afghan hound', mastin: 'mastiff',
+  'pastor belga': 'belgian', 'pastor australiano': 'australian shepherd', 'pastor ingles': 'old english sheepdog', 'pastor blanco': 'white shepherd',
+  terranova: 'newfoundland', 'setter irlandes': 'irish setter', 'perro de agua': 'water dog', 'gran pirineo': 'pyrenean mountain dog',
+  'boyero de berna': 'bernese mountain dog', bernes: 'bernese', 'perro lobo': 'wolfdog', 'lobo checoslovaco': 'czechoslovakian wolfdog',
+  'pinscher miniatura': 'miniature pinscher', 'caniche toy': 'poodle (toy)', 'bichon frise': 'bichon', 'sabueso': 'hound', 'braco': 'pointer',
+  'perro sin pelo': 'hairless', 'xolo': 'xoloitzcuintli', 'fox terrier': 'fox terrier', 'jack russell': 'jack russell', 'chow chow': 'chow chow',
+};
+const sinTildes = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const resumen = (id, d) => ({ id: Number(id), nombre: d.nombreIngles, foto: d.foto, datos: { pesoKg: d.pesoKg, alturaCm: d.alturaCm, esperanzaVida: d.esperanzaVida, temperamento: d.temperamento, grupo: d.grupo } });
 
 // ---------- "Base de datos" en un archivo JSON ----------
 let razas = [];
@@ -180,14 +227,18 @@ function validar(body, parcial = false) {
   else if (!parcial) out.hipoalergenico = false;
   txt('temperamento', 120, false);
   txt('datoCurioso', 300, false);
-  if (body.razaBase !== undefined || !parcial) {
-    if (!POR_CLAVE.has(body.razaBase)) errores.push('"razaBase" debe ser una de las 30 razas del catálogo (GET /api/catalogo)');
+  // razaBase (opcional): una de las razas del catálogo; vacío = raza nueva que no está en la lista
+  if (body.razaBase === '' || body.razaBase === null) out.razaBase = '';
+  else if (body.razaBase !== undefined) {
+    if (!POR_CLAVE.has(body.razaBase)) errores.push('"razaBase" debe ser una de las razas del catálogo (GET /api/catalogo) o vacío');
     else {
       const usada = razas.find(r => r.razaBase === body.razaBase && r.id !== body.__id);
       if (usada) errores.push(`Esa raza ya está en el catálogo ("${usada.nombre}")`);
       else out.razaBase = body.razaBase;
     }
   }
+  if (body.theDogApiId === '' || body.theDogApiId === null) out.theDogApiId = null;
+  else if (body.theDogApiId !== undefined) num('theDogApiId', 1, 100000, true);
   txt('imagenUrl', 400, false);
   if (out.imagenUrl && !/^https?:\/\//i.test(out.imagenUrl)) errores.push('"imagenUrl" debe empezar por http:// o https://');
 
@@ -238,7 +289,7 @@ async function manejar(req, res) {
     return enviar(res, 200, { ok: true, nombre: 'API Razas de Perros', version: VERSION, total: razas.length, maximo: MAXIMO, theDogApi: !!infoRazas, hora: new Date().toISOString() });
   }
 
-  // --- Catálogo: las 30 razas permitidas, con foto y datos de TheDogAPI ---
+  // --- Catálogo: 60 razas con foto y datos de TheDogAPI ---
   if (p === '/api/catalogo' && m === 'GET') {
     const info = await asegurarInfo();
     return enviar(res, 200, CATALOGO.map(c => {
@@ -266,6 +317,30 @@ async function manejar(req, res) {
     }
     const principal = fotoDe(c.clave);
     return enviar(res, 200, { clave: c.clave, fotos: [...new Set([principal, ...urls].filter(Boolean))] });
+  }
+
+  // --- Buscar cualquier raza en TheDogAPI (para razas que no están en el catálogo) ---
+  if (p === '/api/dogapi/buscar' && m === 'GET') {
+    const q0 = sinTildes(url.searchParams.get('q'));
+    if (q0.length < 2) return enviar(res, 200, []);
+    const info = await asegurarInfo();
+    const q = Object.entries(SINONIMOS).sort((a, b) => b[0].length - a[0].length).reduce((t, [es, en]) => (t.includes(es) ? t.replace(es, en) : t), q0);
+    let ids = [];
+    try { ids = (await dogApi(`/v1/breeds/search?q=${encodeURIComponent(q)}`)).map(b => Number(b.id)); }   // TheDogAPI
+    catch { /* si falla, se busca en la lista guardada */ }
+    if (!ids.length && info) ids = [...info].filter(([, d]) => sinTildes(d.nombreIngles).includes(q)).map(([id]) => id);
+    return enviar(res, 200, ids.slice(0, 12).map(id => info && info.get(id) ? resumen(id, info.get(id)) : { id, nombre: '', foto: null, datos: null }).filter(x => x.nombre));
+  }
+  const mFotosId = p.match(/^\/api\/dogapi\/(\d+)\/fotos$/);
+  if (mFotosId && m === 'GET') {
+    const id = Number(mFotosId[1]);
+    await asegurarInfo();
+    try {
+      const imgs = await dogApi(`/v1/images/search?breed_ids=${id}&limit=10`);   // TheDogAPI
+      return enviar(res, 200, { id, fotos: [...new Set([fotoPorId(id), ...imgs.map(i => i.url)].filter(Boolean))] });
+    } catch (e) {
+      return enviar(res, 502, { error: 'No se pudo consultar TheDogAPI', detalles: [e.message] });
+    }
   }
 
   if (p === '/api/razas' && m === 'GET') {
